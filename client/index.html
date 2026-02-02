@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Elegant Socket.IO Chat</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+  </head>
+  <body class="bg-gray-100 flex items-center justify-center h-screen">
+    <div
+      id="root"
+      class="flex flex-col w-full max-w-md h-[80vh] bg-white shadow-xl rounded-2xl overflow-hidden"
+    >
+      <!-- Header -->
+      <div
+        class="flex items-center justify-between px-4 py-3 bg-gradient-to-r from-blue-500 to-purple-500"
+      >
+        <h1 class="text-white font-semibold text-lg">Chat App</h1>
+        <div class="flex items-center space-x-2">
+          <span
+            class="w-8 h-8 bg-gray-200 rounded-full flex items-center justify-center text-gray-600 font-bold"
+            >U</span
+          >
+        </div>
+      </div>
+
+      <!-- Chat Box -->
+      <div
+        id="chatBox"
+        class="flex-1 p-4 overflow-y-auto space-y-3 bg-gray-50 scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100"
+      ></div>
+
+      <!-- Input Area -->
+      <div class="flex items-center border-t border-gray-300 p-3 bg-white">
+        <input
+          type="text"
+          id="chatInput"
+          placeholder="Type a message..."
+          class="flex-1 border border-gray-300 rounded-full px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400 transition"
+        />
+        <button
+          id="sendBtn"
+          class="ml-3 bg-blue-500 text-white px-5 py-2 rounded-full hover:bg-blue-600 transition-colors shadow"
+        >
+          Send
+        </button>
+      </div>
+    </div>
+
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <script>
+      const socket = io("http://192.168.20.70:3000");
+
+      const box = document.getElementById("chatBox");
+      const input = document.getElementById("chatInput");
+      const btn = document.getElementById("sendBtn");
+
+      socket.on("connect", () => {
+        console.log(`Connected to server: ${socket.id}`);
+      });
+
+      socket.on("pong", (data) => {
+        const chat = document.createElement("div");
+        chat.className = `flex ${data.senderId === socket.id ? "justify-end" : "justify-start"} items-end`;
+        const bubble = document.createElement("div");
+        bubble.className = `${
+          data.senderId === socket.id
+          ? "bg-green-100 text-gray-800 ml-auto"
+          : "bg-white text-gray-900"
+          } px-4 py-2 rounded-2xl max-w-[75%] shadow-sm relative`;
+          
+          bubble.innerHTML = `<span>${data.content}</span>
+          <span class="block text-xs text-gray-400 mt-1 text-right">
+            ${new Date(data.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+            </span>`;
+            
+            chat.appendChild(bubble);
+            box.appendChild(chat);
+            box.scrollTop = box.scrollHeight;
+        });
+        
+ btn.addEventListener("click", () => {
+  const msg = input.value.trim();
+  if (!msg) return;
+
+  // Send message with callback
+  socket.emit("ping", { message: msg, time: Date.now() }, (response) => {
+    // This function is called by the server callback
+    if (response.status === "ok") {
+      const chat = document.createElement("div");
+      chat.className = "flex justify-end items-end";
+
+      const bubble = document.createElement("div");
+      bubble.className =
+        "bg-green-100 text-gray-800 px-4 py-2 rounded-2xl max-w-[75%] shadow-sm relative";
+      bubble.innerHTML = `<span>${response.message.content}</span>
+                          <span class="block text-xs text-gray-400 mt-1 text-right">
+                            ${new Date(response.message.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
+                          </span>`;
+
+      chat.appendChild(bubble);
+      box.appendChild(chat);
+      box.scrollTop = box.scrollHeight;
+    } else {
+      console.error("Message failed to send");
+    }
+  });
+
+  input.value = "";
+});
+
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") btn.click();
+      });
+    </script>
+  </body>
+</html>
